@@ -1,0 +1,61 @@
+# ──────────────────────────────────────────────────
+# Kubernetes Deployment — Alpha Signal Model Server
+# Author: Ram Chandra Chintala
+# ──────────────────────────────────────────────────
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alpha-signal-server
+  namespace: ml-production
+  labels:
+    app: alpha-signal-server
+    team: quant-ml
+    tier: serving
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: alpha-signal-server
+  template:
+    metadata:
+      labels:
+        app: alpha-signal-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: model-server
+          image: ghcr.io/ramcreddy-ch/alpha-signal-server:latest
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: MODEL_VERSION
+              value: "v1.0.0"
+            - name: MLFLOW_TRACKING_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-secret
+                  key: tracking-uri
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10

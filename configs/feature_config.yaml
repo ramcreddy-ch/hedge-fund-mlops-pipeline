@@ -1,0 +1,54 @@
+# Feature Configuration
+# Author: Ram Chandra Chintala
+
+feature_groups:
+  momentum:
+    - rsi_14
+    - macd
+    - macd_signal
+    - macd_histogram
+    - stochastic_k
+    - stochastic_d
+    - roc_5
+    - roc_10
+    - roc_20
+
+  trend:
+    - sma_5
+    - sma_10
+    - sma_20
+    - sma_50
+    - sma_cross_5_20
+    - sma_cross_10_50
+    - price_above_sma_20
+    - adx
+
+  volatility:
+    - bb_upper
+    - bb_lower
+    - bb_width
+    - bb_position
+    - atr_14
+    - atr_pct
+    - volatility_10d
+    - volatility_20d
+
+  volume:
+    - obv
+    - obv_sma_ratio
+    - volume_ratio_5
+    - volume_ratio_20
+
+  mean_reversion:
+    - zscore_20
+    - dist_from_ma_10
+    - dist_from_ma_20
+    - dist_from_ma_50
+
+feature_store:
+  provider: local
+  online_store:
+    type: redis
+    connection_string: redis://localhost:6379
+  entity_key: ticker
+  ttl_seconds: 86400

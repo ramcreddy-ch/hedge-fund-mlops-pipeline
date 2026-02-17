@@ -1,0 +1,14 @@
+# K8s Service for alpha-signal-server
+apiVersion: v1
+kind: Service
+metadata:
+  name: alpha-signal-service
+  namespace: ml-production
+spec:
+  selector:
+    app: alpha-signal-server
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+  type: ClusterIP

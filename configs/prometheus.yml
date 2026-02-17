@@ -1,0 +1,13 @@
+# Prometheus Configuration
+# Author: Ram Chandra Chintala
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "alpha-signal-server"
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+    metrics_path: /metrics
+    scrape_interval: 5s

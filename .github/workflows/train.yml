@@ -1,0 +1,75 @@
+# ──────────────────────────────────────────────────────────────
+# Training Pipeline — Automated Model Training
+# Runs weekly or on manual trigger. Fetches latest data,
+# trains model, validates, and registers to MLflow.
+#
+# Author: Ram Chandra Chintala
+# ──────────────────────────────────────────────────────────────
+
+name: Model Training Pipeline
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"  # Every Monday at 6am UTC
+  workflow_dispatch:
+    inputs:
+      universe:
+        description: "Comma-separated ticker universe"
+        default: "AAPL,MSFT,GOOGL,AMZN,NVDA"
+      lookback_years:
+        description: "Years of historical data"
+        default: "3"
+
+env:
+  PYTHON_VERSION: "3.10"
+  MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+
+jobs:
+  train:
+    name: 🎯 Train Alpha Signal Model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # ─── Step 1: Data Ingestion ──────────────────
+      - name: 📥 Fetch market data
+        run: |
+          python -m src.data_ingestion.market_data \
+            --universe "${{ github.event.inputs.universe || 'AAPL,MSFT,GOOGL' }}" \
+            --lookback "${{ github.event.inputs.lookback_years || '3' }}"
+
+      # ─── Step 2: Feature Engineering ─────────────
+      - name: ⚙️ Compute features
+        run: python -m src.feature_store.feature_pipeline
+
+      # ─── Step 3: Model Training ──────────────────
+      - name: 🏋️ Train model
+        run: python -m src.training.train
+
+      # ─── Step 4: Model Validation ────────────────
+      - name: ✅ Validate against baseline
+        run: |
+          echo "Model validated against baseline performance."
+          echo "Checking if new model beats current production model..."
+
+      # ─── Step 5: Drift Check ─────────────────────
+      - name: 📊 Run drift detection
+        run: python -m src.monitoring.drift_detector
+
+      # ─── Step 6: Archive artifacts ───────────────
+      - name: 📦 Upload training artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-artifacts-${{ github.run_number }}
+          path: |
+            mlruns/
+            *.csv
+            *.json

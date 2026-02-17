@@ -1,0 +1,125 @@
+# ──────────────────────────────────────────────────────────────
+# CI Pipeline — Continuous Integration
+# Triggered on every push and pull request.
+# Runs linting, type checks, unit tests, and security scans.
+#
+# Author: Ram Chandra Chintala
+# ──────────────────────────────────────────────────────────────
+
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.10"
+  MLFLOW_TRACKING_URI: "http://localhost:5000"
+
+jobs:
+  # ─── Stage 1: Code Quality ──────────────────────
+  lint:
+    name: 🧹 Linting & Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install linting tools
+        run: pip install ruff black mypy
+
+      - name: Check formatting (Black)
+        run: black --check src/ tests/
+
+      - name: Lint (Ruff)
+        run: ruff check src/ tests/
+
+      - name: Type check (MyPy)
+        run: mypy src/ --ignore-missing-imports
+
+  # ─── Stage 2: Security Scan ─────────────────────
+  security:
+    name: 🔒 Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install security tools
+        run: pip install bandit safety
+
+      - name: Run Bandit (SAST)
+        run: bandit -r src/ -ll --format json -o bandit-report.json || true
+
+      - name: Check dependencies
+        run: pip install -r requirements.txt && safety check
+
+      - name: Upload security report
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: bandit-report.json
+
+  # ─── Stage 3: Unit Tests ────────────────────────
+  test:
+    name: 🧪 Unit Tests
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov pytest-asyncio
+
+      - name: Run tests with coverage
+        run: |
+          pytest tests/ -v \
+            --cov=src \
+            --cov-report=xml:coverage.xml \
+            --cov-report=term-missing \
+            --junitxml=test-results.xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage.xml
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: test-results.xml
+
+  # ─── Stage 4: Docker Build ─────────────────────
+  docker-build:
+    name: 🐳 Docker Build Test
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build training image
+        run: docker build -f infrastructure/docker/Dockerfile.training -t alpha-training:test .
+
+      - name: Build serving image
+        run: docker build -f infrastructure/docker/Dockerfile.serving -t alpha-serving:test .
+
+      - name: Test serving image
+        run: |
+          docker run -d --name test-server -p 8000:8000 alpha-serving:test
+          sleep 5
+          curl -f http://localhost:8000/health || exit 1
+          docker stop test-server

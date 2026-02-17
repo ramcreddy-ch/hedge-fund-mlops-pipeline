@@ -1,0 +1,36 @@
+# Canary Deployment for Progressive Rollout
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alpha-signal-server-canary
+  namespace: ml-production
+  labels:
+    app: alpha-signal-server
+    track: canary
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alpha-signal-server
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: alpha-signal-server
+        track: canary
+    spec:
+      containers:
+        - name: model-server
+          image: ghcr.io/ramcreddy-ch/alpha-signal-server:canary
+          ports:
+            - containerPort: 8000
+          env:
+            - name: MODEL_VERSION
+              value: "v1.1.0-canary"
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
